@@ -41,8 +41,14 @@ class LawStore(context: Context) {
         val q = query.lowercase() + " "
         val req = LawSearch.requestedArticle(q)
         val keywords = LawSearch.keywords(q)
-        val downloaded = LawCatalog.all.filter { isDownloaded(it) }
         val relevantCatalog = LawCatalog.all.filter { law -> law.hints.any { q.contains(it) } }
+        // Fetch only the laws relevant to this question, so the first answer is not based on stale or unrelated local files.
+        for (law in relevantCatalog) {
+            if (!isDownloaded(law)) {
+                try { download(law) } catch (_: Exception) { /* Offline fallback below explains missing sources. */ }
+            }
+        }
+        val downloaded = LawCatalog.all.filter { isDownloaded(it) }
         val relevantDownloaded = downloaded.filter { law -> relevantCatalog.any { it.key == law.key } }
         fun run(laws: List<LawInfo>): List<Hit> {
             val scored = ArrayList<Pair<Int, Hit>>()
