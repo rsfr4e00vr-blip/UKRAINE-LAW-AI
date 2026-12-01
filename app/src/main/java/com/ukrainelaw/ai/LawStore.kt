@@ -34,7 +34,10 @@ class LawStore(context: Context) {
         val marker = File(primaryDir, ".installed")
         val expectedMd5 = appContext.assets.open("primary-laws.md5").bufferedReader().use { it.readText().trim() }
         if (!Regex("[a-fA-F0-9]{32}").matches(expectedMd5)) throw IOException("Некоректна контрольна сума офлайн-бази")
-        if (marker.exists() && marker.readText().trim() == expectedMd5 && primaryFiles().size >= 5000) {
+        val expectedCount = appContext.assets.open("primary-laws-count.txt").bufferedReader().use { it.readText().trim().toIntOrNull() }
+            ?: throw IOException("Некоректна кількість документів у маніфесті")
+        if (expectedCount < 3000) throw IOException("Маніфест містить підозріло малу кількість документів")
+        if (marker.exists() && marker.readText().trim() == expectedMd5 && primaryFiles().size == expectedCount) {
             return@withContext primaryFiles().size
         }
         val staging = File(appContext.filesDir, "primary-laws-staging")
@@ -66,7 +69,7 @@ class LawStore(context: Context) {
                     }
                 }
             }
-            if (count < 5000) throw IOException("Архів неповний: знайдено лише $count первинних актів")
+            if (count != expectedCount) throw IOException("Архів неповний: очікувалося $expectedCount, знайдено $count первинних актів")
             File(staging, ".installed").writeText(expectedMd5)
             val backup = File(appContext.filesDir, "primary-laws-backup")
             backup.deleteRecursively()
