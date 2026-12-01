@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Fetch and verify the reviewed Verkhovna Rada primary-law archive snapshot."""
+"""Fetch the latest official Verkhovna Rada primary-law archive and verify it against its dataset page."""
 from hashlib import md5
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.request import Request, urlopen
 import os
@@ -10,14 +11,43 @@ import zipfile
 
 URL = "https://data.rada.gov.ua/ogd/zak/perv/text/texts.zip"
 DATASET_PAGE = "https://data.rada.gov.ua/open/data/laws-texts/page?lang=uk"
-EXPECTED_MD5 = "1a9ecfdfc9a7baecf520b7410fb97867"
-EXPECTED_SIZE = 47190381
 MIN_CURRENT_DOCUMENTS = 3000
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
 TARGET = ASSETS / "primary-laws.zip"
 CHECKSUM = ASSETS / "primary-laws.md5"
 COUNT = ASSETS / "primary-laws-count.txt"
+
+class VisibleText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        value = data.strip()
+        if value:
+            self.parts.append(value)
+
+def official_snapshot():
+    request = Request(DATASET_PAGE, headers={"User-Agent": "UKRAINE-LAW-AI-build/1.0"})
+    with urlopen(request, timeout=60) as response:
+        html = response.read().decode("utf-8", errors="replace")
+    parser = VisibleText()
+    parser.feed(html)
+    page_text = " ".join(parser.parts)
+    size_match = re.search(
+        r"Розмір файлу\s+htm\s*\+\s*zip\s*:\s*([\d\s]+?)\s*байт",
+        page_text,
+        re.IGNORECASE,
+    )
+    md5_match = re.search(
+        r"Контрольна сума\s*\(MD5\)\s+htm\s*\+\s*zip\s*:\s*([a-f0-9]{32})",
+        page_text,
+        re.IGNORECASE,
+    )
+    if not size_match or not md5_match:
+        raise RuntimeError("Could not read archive size and MD5 from the official dataset page.")
+    return int(re.sub(r"\s+", "", size_match.group(1))), md5_match.group(1).lower()
 
 def digest(path: Path) -> str:
     h = md5()
@@ -36,23 +66,29 @@ def count_current_documents(path: Path) -> int:
         }
     return len(names)
 
-def write_manifests(current_documents: int) -> None:
-    CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
+def write_manifests(checksum: str, current_documents: int) -> None:
+    CHECKSUM.write_text(checksum + "\n", encoding="ascii")
     COUNT.write_text(str(current_documents) + "\n", encoding="ascii")
 
 def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
-    if TARGET.exists() and TARGET.stat().st_size == EXPECTED_SIZE and digest(TARGET) == EXPECTED_MD5:
-        current_documents = count_current_documents(TARGET)
-        if current_documents >= MIN_CURRENT_DOCUMENTS:
-            write_manifests(current_documents)
-            print(f"Verified cached official corpus: {current_documents} current documents")
-            return 0
-
     temporary = TARGET.with_suffix(".zip.part")
-    request = Request(URL, headers={"User-Agent": "UKRAINE-LAW-AI-build/1.0"})
-    print(f"Downloading official archive: {DATASET_PAGE}", flush=True)
     try:
+        expected_size, expected_md5 = official_snapshot()
+        print(
+            f"Official dataset snapshot: {expected_size} bytes, MD5 {expected_md5}",
+            flush=True,
+        )
+
+        if TARGET.exists() and TARGET.stat().st_size == expected_size and digest(TARGET) == expected_md5:
+            current_documents = count_current_documents(TARGET)
+            if current_documents >= MIN_CURRENT_DOCUMENTS:
+                write_manifests(expected_md5, current_documents)
+                print(f"Verified cached official corpus: {current_documents} current documents")
+                return 0
+
+        request = Request(URL, headers={"User-Agent": "UKRAINE-LAW-AI-build/1.0"})
+        print("Downloading latest official primary-law archive…", flush=True)
         with urlopen(request, timeout=180) as response, temporary.open("wb") as output:
             while True:
                 chunk = response.read(1024 * 1024)
@@ -62,12 +98,10 @@ def main() -> int:
 
         actual_size = temporary.stat().st_size
         actual_md5 = digest(temporary)
-        if actual_size != EXPECTED_SIZE or actual_md5 != EXPECTED_MD5:
+        if actual_size != expected_size or actual_md5 != expected_md5:
             raise RuntimeError(
-                f"Official archive differs from the reviewed snapshot: "
-                f"size={actual_size}, md5={actual_md5}; expected "
-                f"size={EXPECTED_SIZE}, md5={EXPECTED_MD5}. Review the official dataset page "
-                "before changing the pinned manifest."
+                f"Downloaded archive does not match official metadata: "
+                f"size={actual_size}/{expected_size}, md5={actual_md5}/{expected_md5}."
             )
 
         current_documents = count_current_documents(temporary)
@@ -77,9 +111,9 @@ def main() -> int:
             )
 
         os.replace(temporary, TARGET)
-        write_manifests(current_documents)
+        write_manifests(expected_md5, current_documents)
         print(
-            f"Verified archive: {actual_size} bytes, MD5 {actual_md5}, "
+            f"Verified latest archive: {actual_size} bytes, MD5 {actual_md5}, "
             f"{current_documents} current primary-law documents"
         )
         return 0
