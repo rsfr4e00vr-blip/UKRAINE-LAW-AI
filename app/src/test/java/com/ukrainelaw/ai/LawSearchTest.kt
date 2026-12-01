@@ -25,6 +25,10 @@ class LawSearchTest {
         val a = Article("1", "Стаття 1. Підзаконний акт України")
         assertEquals(0, LawSearch.score(a, listOf("закон")))
     }
+    @Test fun shortLegalAbbreviationsAreSearchable() {
+        assertTrue("тцк" in LawSearch.keywords("Повноваження ТЦК на дорозі"))
+        assertTrue("пдр" in LawSearch.keywords("Порушення ПДР"))
+    }
     @Test fun emptyKeywordsDoNotMatchEverything() {
         val a = Article("1", "Стаття 1. Будь-який текст")
         assertEquals(0, LawSearch.score(a, emptyList()))
