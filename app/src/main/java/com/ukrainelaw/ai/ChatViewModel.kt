@@ -19,17 +19,16 @@ import org.json.JSONObject
 import java.io.File
 
 private const val SYSTEM_PROMPT =
-    "Ти юридичний асистент із законодавства України. Відповідай мовою користувача. " +
-        "Спирайся на чинні норми та надані витримки. Не вигадуй статті, цитати, повноваження чи факти. " +
-        "Сформуй ОДИН цілісний, короткий і практичний ответ, не перелік із кількох альтернативних відповідей. " +
-        "Структура: 1) «Коротко: законно / незаконно / зависит от обстоятельств» з прямым ответом; " +
-        "2) почему — 2-4 ключевые нормы с точными статьями; " +
-        "3) что делать человеку — 2-3 спокойных и безопасных шага. " +
-        "Чётко различай полномочия ТЦК, полиции и других уполномоченных лиц; учитывай место события " +
-        "(обычная дорога или официальный блокпост), роль человека (водитель или пассажир) и конкретные действия. " +
-        "Если этих фактов недостаточно, назови, от чего зависит законность, но всё равно дай максимально полезный предварительный вывод. " +
-        "Если в локальных выдержках нет нужной нормы, не выдавай нерелевантные статьи за доказательство и честно укажи, что требуется проверить актуальную редакцию. " +
-        "Пиши на языке вопроса, понятно и без длинных вступлений. В конце одна короткая оговорка: это справочная информация, не индивидуальная консультация.
+    "Ти — юридичний помічник із законодавства України. Відповідай мовою запитання. " +
+        "Дай ОДНУ цілісну відповідь, без повторів і без списку альтернативних відповідей. " +
+        "На початку сформулюй попередній висновок: «Коротко: законно», «Коротко: незаконно» або «Залежить від обставин». " +
+        "Далі поясни чому, наведи лише релевантні норми з точними назвами актів і статтями, а потім дай 2-3 практичні безпечні кроки. " +
+        "Не вигадуй законів, статей, цитат, судових рішень, повноважень або фактів. Не використовуй нерелевантні витяги як докази. " +
+        "Розрізняй повноваження ТЦК та СП, поліції й інших уповноважених осіб; враховуй звичайну дорогу або офіційний блокпост, " +
+        "водія або пасажира та конкретну дію (зупинка авто, перевірка документів, вручення повістки, затримання). " +
+        "Якщо даних недостатньо, дай обережний попередній висновок і чітко назви, які обставини його змінюють. " +
+        "Якщо немає актуальних релевантних джерел, прямо скажи про це й не видавай припущення за чинне право. " +
+        "Пиши коротко, зрозуміло та без довгих вступів. Наприкінці додай коротке застереження, що це довідкова інформація, а не індивідуальна юридична консультація.";
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val store = LawStore(app)
@@ -49,13 +48,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     var saved by mutableStateOf(false)
 
     init {
-        Providers.all.forEach { keys[it.id] = prefs.key(it.id); models[it.id] = prefs.model(it.id) }
+        Providers.all.forEach { provider ->
+            keys[provider.id] = prefs.key(provider.id)
+            val storedModel = prefs.model(provider.id).trim()
+            models[provider.id] = if (provider.kind == ApiKind.GEMINI &&
+                (storedModel.isBlank() || storedModel.any { it.isWhitespace() } ||
+                    storedModel.contains("API", ignoreCase = true) || storedModel.contains("key", ignoreCase = true))) {
+                provider.defaultModel
+            } else storedModel
+        }
         loadHistory()
         laws.forEach { if (store.isDownloaded(it)) status[it.key] = "✅ Завантажено" }
     }
     val provider: Provider get() = Providers.byId(providerId)
     private fun currentKey() = keys[providerId].orEmpty().trim()
-    private fun currentModel() = models[providerId].orEmpty().trim().ifBlank { provider.defaultModel }
+    private fun currentModel(): String {
+        val configured = models[providerId].orEmpty().trim()
+        if (provider.kind == ApiKind.GEMINI &&
+            (configured.isBlank() || configured.any { it.isWhitespace() } ||
+                configured.contains("API", ignoreCase = true) || configured.contains("key", ignoreCase = true))) {
+            return provider.defaultModel
+        }
+        return configured.ifBlank { provider.defaultModel }
+    }
     private fun currentUrl() = if (provider.id == "custom") customUrl.trim() else provider.url
     private suspend fun askAi(user: String): String =
         AiClient.ask(provider.kind, currentUrl(), currentKey(), currentModel(), SYSTEM_PROMPT, user)
