@@ -68,8 +68,16 @@ class LawStore(context: Context) {
             }
             if (count < 5000) throw IOException("Архів неповний: знайдено лише $count первинних актів")
             File(staging, ".installed").writeText(expectedMd5)
-            primaryDir.deleteRecursively()
-            if (!staging.renameTo(primaryDir)) throw IOException("Не вдалося встановити офлайн-бібліотеку")
+            val backup = File(appContext.filesDir, "primary-laws-backup")
+            backup.deleteRecursively()
+            if (primaryDir.exists() && !primaryDir.renameTo(backup)) {
+                throw IOException("Не вдалося безпечно замінити попередню офлайн-бібліотеку")
+            }
+            if (!staging.renameTo(primaryDir)) {
+                if (backup.exists()) backup.renameTo(primaryDir)
+                throw IOException("Не вдалося встановити офлайн-бібліотеку")
+            }
+            backup.deleteRecursively()
             count
         } catch (e: Exception) {
             staging.deleteRecursively()
