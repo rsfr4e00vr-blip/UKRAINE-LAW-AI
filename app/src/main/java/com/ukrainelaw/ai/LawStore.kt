@@ -32,10 +32,11 @@ class LawStore(context: Context) {
      */
     suspend fun installBundledPrimaryCorpus(): Int = withContext(Dispatchers.IO) {
         val marker = File(primaryDir, ".installed")
-        if (marker.exists()) return@withContext primaryFiles().size
-
         val expectedMd5 = appContext.assets.open("primary-laws.md5").bufferedReader().use { it.readText().trim() }
         if (!Regex("[a-fA-F0-9]{32}").matches(expectedMd5)) throw IOException("Некоректна контрольна сума офлайн-бази")
+        if (marker.exists() && marker.readText().trim() == expectedMd5 && primaryFiles().size >= 5000) {
+            return@withContext primaryFiles().size
+        }
         val staging = File(appContext.filesDir, "primary-laws-staging")
         staging.deleteRecursively()
         if (!staging.mkdirs()) throw IOException("Не вдалося створити каталог офлайн-бази")
