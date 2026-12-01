@@ -132,6 +132,9 @@ class LawStore(context: Context) {
     }
 
     suspend fun search(query: String, limit: Int = 4): List<Hit> = withContext(Dispatchers.Default) {
+        if (primaryFiles().isEmpty()) {
+            try { installBundledPrimaryCorpus() } catch (_: Exception) { /* Keep curated offline search available. */ }
+        }
         val q = query.lowercase() + " "
         val req = LawSearch.requestedArticle(q)
         val keywords = LawSearch.keywords(q)
