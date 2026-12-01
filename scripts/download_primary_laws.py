@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch and verify the current reviewed Verkhovna Rada primary-law archive snapshot."""
+"""Fetch and verify the reviewed Verkhovna Rada primary-law archive snapshot."""
 from hashlib import md5
 from pathlib import Path, PurePosixPath
 from urllib.request import Request, urlopen
@@ -36,13 +36,16 @@ def count_current_documents(path: Path) -> int:
         }
     return len(names)
 
+def write_manifests(current_documents: int) -> None:
+    CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
+    COUNT.write_text(str(current_documents) + "\n", encoding="ascii")
+
 def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
     if TARGET.exists() and TARGET.stat().st_size == EXPECTED_SIZE and digest(TARGET) == EXPECTED_MD5:
         current_documents = count_current_documents(TARGET)
         if current_documents >= MIN_CURRENT_DOCUMENTS:
-            CHECKSUM.write_text(EXPECTED_MD5 + "\\n", encoding="ascii")
-            COUNT.write_text(str(current_documents) + "\\n", encoding="ascii")
+            write_manifests(current_documents)
             print(f"Verified cached official corpus: {current_documents} current documents")
             return 0
 
@@ -74,8 +77,7 @@ def main() -> int:
             )
 
         os.replace(temporary, TARGET)
-        CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
-        COUNT.write_text(str(current_documents) + "\n", encoding="ascii")
+        write_manifests(current_documents)
         print(
             f"Verified archive: {actual_size} bytes, MD5 {actual_md5}, "
             f"{current_documents} current primary-law documents"
