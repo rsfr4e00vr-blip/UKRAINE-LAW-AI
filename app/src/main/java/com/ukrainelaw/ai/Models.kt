@@ -11,6 +11,12 @@ data class Hit(val law: LawInfo, val number: String, val text: String)
 object LawCatalog {
     val all = listOf(
         LawInfo("constitution", "Конституція України", "254к/96-вр", listOf("конституц")),
+        LawInfo("police", "Закон України «Про Національну поліцію»", "580-19",
+            listOf("поліці", "полиц", "тцк", "дорог", "авто", "машин", "зупин", "блокпост", "перевірк")),
+        LawInfo("mobilization", "Закон України «Про мобілізаційну підготовку та мобілізацію»", "3543-12",
+            listOf("мобілізац", "тцк", "військов", "військово-обліков", "повістк")),
+        LawInfo("military", "Закон України «Про військовий обов’язок і військову службу»", "2232-12",
+            listOf("військовий обов", "військову службу", "військовозобов")),
         LawInfo("civil", "Цивільний кодекс України", "435-15", listOf("цивільного кодексу", "цивільний кодекс", "цк ")),
         LawInfo("criminal", "Кримінальний кодекс України", "2341-14", listOf("кримінального кодексу", "кримінальний кодекс", "кк ")),
         LawInfo("kpk", "Кримінальний процесуальний кодекс України", "4651-17", listOf("кримінального процесуального", "кпк")),
@@ -32,7 +38,7 @@ object Providers {
     val all = listOf(
         Provider("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com/v1/messages", "claude-sonnet-5-5"),
         Provider("openai", "OpenAI", ApiKind.OPENAI, "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
-        Provider("gemini", "Google Gemini", ApiKind.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models", "gemini-2.5-flash"),
+        Provider("gemini", "Google Gemini", ApiKind.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models", "gemini-3.8-flash"),
         Provider("openrouter", "OpenRouter", ApiKind.OPENAI, "https://openrouter.ai/api/v1/chat/completions", "openai/gpt-4o-mini"),
         Provider("groq", "Groq", ApiKind.OPENAI, "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
         Provider("deepseek", "DeepSeek", ApiKind.OPENAI, "https://api.deepseek.com/chat/completions", "deepseek-chat"),
