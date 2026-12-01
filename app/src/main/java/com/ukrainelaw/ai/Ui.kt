@@ -153,8 +153,10 @@ fun LawsScreen(vm: ChatViewModel) {
                 Text("Завантажити все")
             }
         }
-        Text("Тексти беруться з офіційного порталу zakon.rada.gov.ua й зберігаються на телефоні для пошуку без інтернету.",
-            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+        Text(vm.corpusStatus, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+        Text("Вбудований архів містить первинні законодавчі акти Верховної Ради. Пошук доступний офлайн після першого розпакування. Це не весь реєстр підзаконних актів; джерело: data.rada.gov.ua.",
+            color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(vm.laws) { law ->
