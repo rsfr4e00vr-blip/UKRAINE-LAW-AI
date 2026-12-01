@@ -184,8 +184,13 @@ fun SettingsScreen(vm: ChatViewModel) {
             if (id == "custom") OutlinedTextField(value = vm.customUrl, onValueChange = { vm.customUrl = it; vm.saved = false },
                 label = { Text("Адреса API (https://…/chat/completions)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.models[id].orEmpty(), onValueChange = { vm.models[id] = it; vm.saved = false },
-                label = { Text("Модель") }, placeholder = { Text(provider.defaultModel.ifBlank { "назва моделі" }, color = Muted) },
-                singleLine = true, modifier = Modifier.fillMaxWidth())
+                label = { Text(if (provider.kind == ApiKind.GEMINI) "ID моделі Gemini" else "Модель") },
+                placeholder = { Text(provider.defaultModel.ifBlank { "назва моделі" }, color = Muted) },
+                singleLine = true, supportingText = {
+                    if (provider.kind == ApiKind.GEMINI) {
+                        Text("Приклад: gemini-3.8-flash. Тут має бути ID моделі, НЕ API-ключ і не назва ключа.", color = Muted)
+                    }
+                }, modifier = Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Озвучувати відповіді", modifier = Modifier.weight(1f))
                 Switch(checked = vm.speak, onCheckedChange = { vm.speak = it; vm.saved = false })
