@@ -81,7 +81,7 @@ class LawStore(context: Context) {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Сайт відповів кодом ${response.code}")
             val html = response.body?.string() ?: throw IOException("Порожня відповідь")
-            val text = Jsoup.parse(html).body().wholeText().replace('\\u00a0', ' ')
+            val text = Jsoup.parse(html).body().wholeText().replace(' ', ' ')
                 .replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
             if (text.length < 2000 || !Regex("Стаття\\s+\\d+", RegexOption.IGNORE_CASE).containsMatchIn(text))
                 throw IOException("Сайт повернув неповний або нерозпізнаний текст закону")
@@ -105,7 +105,7 @@ class LawStore(context: Context) {
         for (file in primaryFiles()) {
             try {
                 val document = Jsoup.parse(file, "UTF-8")
-                val rawText = document.body()?.wholeText()?.replace('\\u00a0', ' ')?.trim().orEmpty()
+                val rawText = document.body()?.wholeText()?.replace(' ', ' ')?.trim().orEmpty()
                 if (rawText.length < 120) continue
                 val split = LawSearch.splitArticles(rawText)
                 val parts = if (split.any { it.number.isNotEmpty() }) split else listOf(Article("Текст", rawText))
