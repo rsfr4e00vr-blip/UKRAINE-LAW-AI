@@ -3,6 +3,8 @@ package com.ukrainelaw.ai
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -18,6 +20,7 @@ class LawStore(context: Context) {
     private val primaryDir = File(context.filesDir, "primary-laws")
     private val client = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
     private val cache = HashMap<String, List<Article>>()
+    private val installMutex = Mutex()
 
     private fun file(law: LawInfo) = File(dir, "${law.key}.txt")
     fun isDownloaded(law: LawInfo) = file(law).exists()
@@ -30,7 +33,8 @@ class LawStore(context: Context) {
      * The APK contains the official compressed dataset. Extract to a staging directory,
      * reject path traversal, and publish it only after the archive has been validated.
      */
-    suspend fun installBundledPrimaryCorpus(): Int = withContext(Dispatchers.IO) {
+    suspend fun installBundledPrimaryCorpus(): Int = installMutex.withLock {
+        withContext(Dispatchers.IO) {
         val marker = File(primaryDir, ".installed")
         val expectedMd5 = appContext.assets.open("primary-laws.md5").bufferedReader().use { it.readText().trim() }
         if (!Regex("[a-fA-F0-9]{32}").matches(expectedMd5)) throw IOException("Некоректна контрольна сума офлайн-бази")
@@ -85,6 +89,7 @@ class LawStore(context: Context) {
         } catch (e: Exception) {
             staging.deleteRecursively()
             throw e
+        }
         }
     }
 
