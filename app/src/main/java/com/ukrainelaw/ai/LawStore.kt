@@ -114,7 +114,7 @@ class LawStore(context: Context) {
         cache.getOrPut(law.key) { LawSearch.splitArticles(file(law).readText()) }
     }
 
-    private fun searchPrimaryCorpus(query: String, limit: Int): List<Hit> {
+    private fun searchPrimaryCorpus(query: String, limit: Int, expectedLawTitles: List<String>): List<Hit> {
         val requestedArticle = LawSearch.requestedArticle(query)
         val keywords = LawSearch.keywords(query)
         if (requestedArticle == null && keywords.isEmpty()) return emptyList()
@@ -134,7 +134,8 @@ class LawStore(context: Context) {
                         ?.takeIf { it.startsWith("https://zakon.rada.gov.ua/") }
                     ?: "https://data.rada.gov.ua/ogd/zak/perv/text/${file.name}"
                 val law = LawInfo("primary_${file.nameWithoutExtension}", title, "", emptyList(), canonical)
-                val titleKeywords = keywords.filterNot { it in setOf("статт", "статя", "стать") }
+                val titleKeywords = (keywords.filterNot { it in setOf("статт", "статя", "стать") } +
+                    expectedLawTitles.flatMap { LawSearch.keywords(it) }).distinct()
                 val titleMatchesQuery = titleKeywords.any { title.lowercase().contains(it) }
                 for (article in parts) {
                     if (requestedArticle != null) {
@@ -187,7 +188,7 @@ class LawStore(context: Context) {
             relevantCatalog.isNotEmpty() -> run(relevantDownloaded)
             else -> run(downloaded)
         }
-        val corpusHits = searchPrimaryCorpus(q, limit)
+        val corpusHits = searchPrimaryCorpus(q, limit, relevantCatalog.map { it.title })
         (curatedHits + corpusHits).distinctBy { "${it.law.key}:${it.number}" }.take(limit)
     }
 }
