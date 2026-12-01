@@ -47,7 +47,7 @@ class LawStore(context: Context) {
                     var entry = zip.nextEntry
                     val buffer = ByteArray(32 * 1024)
                     while (entry != null) {
-                        val name = entry.name.replace('\\\\', '/')
+                        val name = entry.name.replace('\\', '/')
                         if (!name.startsWith("/") && !name.split('/').any { it == ".." } &&
                             Regex("(?:^|/)d\\d+\\.htm").matches(name)) {
                             val target = File(staging, name.substringAfterLast('/'))
@@ -82,7 +82,7 @@ class LawStore(context: Context) {
             if (!response.isSuccessful) throw IOException("Сайт відповів кодом ${response.code}")
             val html = response.body?.string() ?: throw IOException("Порожня відповідь")
             val text = Jsoup.parse(html).body().wholeText().replace('\\u00a0', ' ')
-                .replace(Regex("[ \\t]+\\n"), "\\n").replace(Regex("\\n{3,}"), "\\n\\n").trim()
+                .replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
             if (text.length < 2000 || !Regex("Стаття\\s+\\d+", RegexOption.IGNORE_CASE).containsMatchIn(text))
                 throw IOException("Сайт повернув неповний або нерозпізнаний текст закону")
             val target = file(law)
