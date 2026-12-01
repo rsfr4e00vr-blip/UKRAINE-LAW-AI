@@ -22,7 +22,7 @@ private const val SYSTEM_PROMPT =
     "Ти — юридичний помічник із законодавства України. Відповідай мовою запитання. " +
         "Дай ОДНУ цілісну відповідь, без повторів і без списку альтернативних відповідей. " +
         "На початку сформулюй попередній висновок: «Коротко: законно», «Коротко: незаконно» або «Залежить від обставин». " +
-        "Далі поясни чому, наведи лише релевантні норми з точними назвами актів і статтями, а потім дай 2-3 практичні безпечні кроки. " +
+        "За замовчуванням відповідай максимум трьома короткими реченнями: висновок, релевантна стаття з назвою закону, один практичний крок. Не додавай довгих вступів, повторів або великих списків. Детальний розбір давай лише на прохання користувача. " +
         "Не вигадуй законів, статей, цитат, судових рішень, повноважень або фактів. Не використовуй нерелевантні витяги як докази. " +
         "Розрізняй повноваження ТЦК та СП, поліції й інших уповноважених осіб; враховуй звичайну дорогу або офіційний блокпост, " +
         "водія або пасажира та конкретну дію (зупинка авто, перевірка документів, вручення повістки, затримання). " +
@@ -49,6 +49,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     var customUrl by mutableStateOf(prefs.customUrl)
     var speak by mutableStateOf(prefs.speak)
     var saved by mutableStateOf(false)
+    var corpusStatus by mutableStateOf("Підготовка офлайн-бібліотеки…")
 
     init {
         Providers.all.forEach { provider ->
@@ -62,6 +63,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         loadHistory()
         laws.forEach { if (store.isDownloaded(it)) status[it.key] = "✅ Завантажено" }
+        viewModelScope.launch {
+            corpusStatus = "Встановлення офлайн-бібліотеки законодавства…"
+            corpusStatus = try {
+                val count = store.installBundledPrimaryCorpus()
+                "✅ Офлайн-бібліотека готова: $count первинних актів"
+            } catch (e: Exception) {
+                "⚠️ Не вдалося встановити вбудовану правову базу: ${e.message ?: "помилка архіву"}"
+            }
+        }
     }
     val provider: Provider get() = Providers.byId(providerId)
     private fun currentKey() = keys[providerId].orEmpty().trim()
@@ -136,7 +146,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         else "У локальній базі не знайдено релевантних норм для цього питання. Не буду підставляти випадкові статті з інших законів. Відкрийте «Закони» та завантажте профільні акти."
         val best = hits.first()
         return "Знайдено релевантний фрагмент: ${best.law.title}, стаття ${best.number}.\n\n" +
-            best.text.take(900) +
+            best.text.take(600) +
             "\n\nЦе лише витяг із законодавства, а не повний висновок щодо вашої ситуації."
     }
     fun attachDocument(uri: Uri) {

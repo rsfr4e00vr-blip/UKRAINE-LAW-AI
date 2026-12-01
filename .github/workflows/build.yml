@@ -16,12 +16,17 @@ jobs:
   build:
     name: Tests and APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -33,6 +38,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+
+      - name: Download and verify official primary-law archive
+        run: python scripts/download_primary_laws.py
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
