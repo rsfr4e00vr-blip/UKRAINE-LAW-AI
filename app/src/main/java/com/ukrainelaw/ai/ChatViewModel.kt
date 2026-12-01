@@ -136,7 +136,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         else "У локальній базі не знайдено релевантних норм для цього питання. Не буду підставляти випадкові статті з інших законів. Відкрийте «Закони» та завантажте профільні акти."
         val best = hits.first()
         return "Знайдено релевантний фрагмент: ${best.law.title}, стаття ${best.number}.\n\n" +
-            best.text.take(900) +
+            best.text.take(600) +
             "\n\nЦе лише витяг із законодавства, а не повний висновок щодо вашої ситуації."
     }
     fun attachDocument(uri: Uri) {
