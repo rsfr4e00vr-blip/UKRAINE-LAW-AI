@@ -85,7 +85,10 @@ fun ChatScreen(vm: ChatViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.attachDocument(uri) }
     LaunchedEffect(vm.messages.size) { if (vm.messages.isNotEmpty()) listState.animateScrollToItem(vm.messages.lastIndex) }
     Column(Modifier.fillMaxSize()) {
-        Header("UKRAINE LAW AI ⚖️") { TextButton(onClick = { vm.clearHistory() }) { Text("🗑", fontSize = 20.sp) } }
+        Header("UKRAINE LAW AI") { TextButton(onClick = { vm.clearHistory() }) { Text("🗑", fontSize = 20.sp) } }
+        Text("ЮРИДИЧНИЙ ПОМІЧНИК • ЗАКОНОДАВСТВО УКРАЇНИ", color = Muted,
+            fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
+            modifier = Modifier.fillMaxWidth().background(Panel).padding(start = 18.dp, bottom = 10.dp))
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (vm.messages.isEmpty()) item {
@@ -120,12 +123,21 @@ private fun MessageBubble(m: ChatMessage) {
     val mine = m.role == "user"
     val uri = LocalUriHandler.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-        Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (mine) Brush.horizontalGradient(listOf(Blue, Sky)) else Brush.horizontalGradient(listOf(Panel, Panel)))
-            .padding(12.dp)) {
-            Text(m.text, color = Color.White, fontSize = 15.sp, lineHeight = 21.sp)
+        Column(Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (mine) Brush.horizontalGradient(listOf(Blue, Sky)) else Brush.horizontalGradient(listOf(Panel, Color(0xFF17264A))))
+            .padding(14.dp)) {
+            if (!mine) {
+                Text("⚖️  ЮРИДИЧНИЙ ПОМІЧНИК", color = Gold, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Spacer(Modifier.height(7.dp))
+            }
+            Text(m.text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+            if (!mine && m.sources.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("ДЖЕРЕЛА ЗАКОНОДАВСТВА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
             m.sources.forEach { s ->
-                Text("🔗 ${s.title}", color = Gold, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).clickable {
+                Text("↗  ${s.title}", color = Gold, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp).clickable {
                     try { uri.openUri(s.url) } catch (_: Exception) {}
                 })
             }
