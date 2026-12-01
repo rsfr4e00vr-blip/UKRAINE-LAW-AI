@@ -24,7 +24,7 @@ def digest(path: Path) -> str:
 def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
     if TARGET.exists() and TARGET.stat().st_size == EXPECTED_SIZE and digest(TARGET) == EXPECTED_MD5:
-        CHECKSUM.write_text(EXPECTED_MD5 + "\\n", encoding="ascii")
+        CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
         print(f"Verified cached official corpus: {TARGET.stat().st_size} bytes")
         return 0
 
@@ -48,7 +48,7 @@ def main() -> int:
                 "only after reviewing the new official dataset."
             )
         os.replace(temporary, TARGET)
-        CHECKSUM.write_text(EXPECTED_MD5 + "\\n", encoding="ascii")
+        CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
         print(f"Verified and packaged official corpus: {actual_size} bytes")
         return 0
     except Exception as error:
