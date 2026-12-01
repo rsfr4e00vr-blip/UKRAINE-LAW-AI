@@ -3,7 +3,7 @@ package com.ukrainelaw.ai
 data class Source(val title: String, val url: String)
 data class ChatMessage(val role: String, val text: String, val sources: List<Source> = emptyList())
 data class LawInfo(val key: String, val title: String, val path: String, val hints: List<String>, val sourceUrl: String? = null) {
-    val url: String get() = sourceUrl?.takeIf { it.startsWith("https://zakon.rada.gov.ua/") }
+    val url: String get() = sourceUrl?.takeIf { it.startsWith("https://zakon.rada.gov.ua/") || it.startsWith("https://data.rada.gov.ua/ogd/zak/perv/text/") }
         ?: if (path.isNotBlank()) "https://zakon.rada.gov.ua/laws/show/$path" else "https://zakon.rada.gov.ua/laws"
 }
 data class Article(val number: String, val body: String)
