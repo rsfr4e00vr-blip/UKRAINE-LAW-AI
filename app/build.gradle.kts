@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.Exec
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -43,4 +45,13 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+val downloadPrimaryLawCorpus by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/download_primary_laws.py")
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadPrimaryLawCorpus)
 }
