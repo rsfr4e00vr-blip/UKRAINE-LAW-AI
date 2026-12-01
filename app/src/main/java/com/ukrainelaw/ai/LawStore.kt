@@ -132,6 +132,7 @@ class LawStore(context: Context) {
                     ?.takeIf { it.startsWith("https://zakon.rada.gov.ua/") }
                     ?: document.selectFirst("meta[property=og:url]")?.attr("content")
                         ?.takeIf { it.startsWith("https://zakon.rada.gov.ua/") }
+                    ?: "https://data.rada.gov.ua/ogd/zak/perv/text/${file.name}"
                 val law = LawInfo("primary_${file.nameWithoutExtension}", title, "", emptyList(), canonical)
                 for (article in parts) {
                     if (requestedArticle != null) {
