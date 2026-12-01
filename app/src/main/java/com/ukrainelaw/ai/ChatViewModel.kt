@@ -49,6 +49,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     var customUrl by mutableStateOf(prefs.customUrl)
     var speak by mutableStateOf(prefs.speak)
     var saved by mutableStateOf(false)
+    var corpusStatus by mutableStateOf("Підготовка офлайн-бібліотеки…")
 
     init {
         Providers.all.forEach { provider ->
@@ -62,6 +63,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         loadHistory()
         laws.forEach { if (store.isDownloaded(it)) status[it.key] = "✅ Завантажено" }
+        viewModelScope.launch {
+            corpusStatus = "Встановлення офлайн-бібліотеки законодавства…"
+            corpusStatus = try {
+                val count = store.installBundledPrimaryCorpus()
+                "✅ Офлайн-бібліотека готова: $count первинних актів"
+            } catch (e: Exception) {
+                "⚠️ Не вдалося встановити вбудовану правову базу: ${e.message ?: "помилка архіву"}"
+            }
+        }
     }
     val provider: Provider get() = Providers.byId(providerId)
     private fun currentKey() = keys[providerId].orEmpty().trim()
