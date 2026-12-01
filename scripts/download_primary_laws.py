@@ -64,6 +64,16 @@ def count_current_documents(path: Path) -> int:
             if not item.is_dir()
             and re.fullmatch(r"d\d+\.htm", PurePosixPath(item.filename).name)
         }
+        constitution_name = next((name for name in names if name == "d12934.htm"), None)
+        if constitution_name is None:
+            raise RuntimeError("The current official archive does not contain the Constitution of Ukraine.")
+        constitution_path = next(
+            item.filename for item in archive.infolist()
+            if not item.is_dir() and PurePosixPath(item.filename).name == constitution_name
+        )
+        constitution_text = archive.read(constitution_path).decode("utf-8", errors="replace").casefold()
+        if "конституція україни" not in constitution_text or "стаття 1." not in constitution_text:
+            raise RuntimeError("The bundled Constitution file is incomplete or does not match the expected official text.")
     return len(names)
 
 def write_manifests(checksum: str, current_documents: int) -> None:
