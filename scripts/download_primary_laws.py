@@ -38,6 +38,14 @@ def count_current_documents(path: Path) -> int:
 
 def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
+    if TARGET.exists() and TARGET.stat().st_size == EXPECTED_SIZE and digest(TARGET) == EXPECTED_MD5:
+        current_documents = count_current_documents(TARGET)
+        if current_documents >= MIN_CURRENT_DOCUMENTS:
+            CHECKSUM.write_text(EXPECTED_MD5 + "\\n", encoding="ascii")
+            COUNT.write_text(str(current_documents) + "\\n", encoding="ascii")
+            print(f"Verified cached official corpus: {current_documents} current documents")
+            return 0
+
     temporary = TARGET.with_suffix(".zip.part")
     request = Request(URL, headers={"User-Agent": "UKRAINE-LAW-AI-build/1.0"})
     print(f"Downloading official archive: {DATASET_PAGE}", flush=True)
