@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Fetch the pinned official Verkhovna Rada primary-law archive for Android packaging."""
+"""Fetch and verify the current reviewed Verkhovna Rada primary-law archive snapshot."""
 from hashlib import md5
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.request import Request, urlopen
 import os
+import re
 import sys
+import zipfile
 
 URL = "https://data.rada.gov.ua/ogd/zak/perv/text/texts.zip"
-EXPECTED_MD5 = "a04bae5fe0d3ee2a793a9be3b48b4e84"
-EXPECTED_SIZE = 47188415
+DATASET_PAGE = "https://data.rada.gov.ua/open/data/laws-texts/page?lang=uk"
+EXPECTED_MD5 = "1a9ecfdfc9a7baecf520b7410fb97867"
+EXPECTED_SIZE = 47190381
+MIN_CURRENT_DOCUMENTS = 3000
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
 TARGET = ASSETS / "primary-laws.zip"
 CHECKSUM = ASSETS / "primary-laws.md5"
+COUNT = ASSETS / "primary-laws-count.txt"
 
 def digest(path: Path) -> str:
     h = md5()
@@ -21,16 +26,21 @@ def digest(path: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
+def count_current_documents(path: Path) -> int:
+    with zipfile.ZipFile(path) as archive:
+        names = {
+            PurePosixPath(item.filename).name
+            for item in archive.infolist()
+            if not item.is_dir()
+            and re.fullmatch(r"d\d+\.htm", PurePosixPath(item.filename).name)
+        }
+    return len(names)
+
 def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
-    if TARGET.exists() and TARGET.stat().st_size == EXPECTED_SIZE and digest(TARGET) == EXPECTED_MD5:
-        CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
-        print(f"Verified cached official corpus: {TARGET.stat().st_size} bytes")
-        return 0
-
     temporary = TARGET.with_suffix(".zip.part")
     request = Request(URL, headers={"User-Agent": "UKRAINE-LAW-AI-build/1.0"})
-    print("Downloading official primary-law archive from Verkhovna Rada open data…", flush=True)
+    print(f"Downloading official archive: {DATASET_PAGE}", flush=True)
     try:
         with urlopen(request, timeout=180) as response, temporary.open("wb") as output:
             while True:
@@ -38,18 +48,30 @@ def main() -> int:
                 if not chunk:
                     break
                 output.write(chunk)
+
         actual_size = temporary.stat().st_size
         actual_md5 = digest(temporary)
         if actual_size != EXPECTED_SIZE or actual_md5 != EXPECTED_MD5:
             raise RuntimeError(
-                f"Official dataset snapshot changed or download is incomplete: "
+                f"Official archive differs from the reviewed snapshot: "
                 f"size={actual_size}, md5={actual_md5}; expected "
-                f"size={EXPECTED_SIZE}, md5={EXPECTED_MD5}. Update the pinned manifest "
-                "only after reviewing the new official dataset."
+                f"size={EXPECTED_SIZE}, md5={EXPECTED_MD5}. Review the official dataset page "
+                "before changing the pinned manifest."
             )
+
+        current_documents = count_current_documents(temporary)
+        if current_documents < MIN_CURRENT_DOCUMENTS:
+            raise RuntimeError(
+                f"Archive structure looks incomplete: only {current_documents} current HTML documents found."
+            )
+
         os.replace(temporary, TARGET)
         CHECKSUM.write_text(EXPECTED_MD5 + "\n", encoding="ascii")
-        print(f"Verified and packaged official corpus: {actual_size} bytes")
+        COUNT.write_text(str(current_documents) + "\n", encoding="ascii")
+        print(
+            f"Verified archive: {actual_size} bytes, MD5 {actual_md5}, "
+            f"{current_documents} current primary-law documents"
+        )
         return 0
     except Exception as error:
         temporary.unlink(missing_ok=True)
