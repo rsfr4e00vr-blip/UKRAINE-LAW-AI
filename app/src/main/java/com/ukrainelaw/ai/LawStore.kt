@@ -42,17 +42,26 @@ class LawStore(context: Context) {
         val req = LawSearch.requestedArticle(q)
         val keywords = LawSearch.keywords(q)
         val downloaded = LawCatalog.all.filter { isDownloaded(it) }
-        val hinted = downloaded.filter { law -> law.hints.any { q.contains(it) } }
+        val relevantCatalog = LawCatalog.all.filter { law -> law.hints.any { q.contains(it) } }
+        val relevantDownloaded = downloaded.filter { law -> relevantCatalog.any { it.key == law.key } }
         fun run(laws: List<LawInfo>): List<Hit> {
             val scored = ArrayList<Pair<Int, Hit>>()
             for (law in laws) for (a in articles(law)) {
                 if (a.number.isEmpty()) continue
-                if (req != null) { if (a.number == req) scored += 1000 to Hit(law, a.number, a.body) }
-                else { val s = LawSearch.score(a, keywords); if (s > 0) scored += s to Hit(law, a.number, a.body) }
+                if (req != null) {
+                    if (a.number == req) scored += 1000 to Hit(law, a.number, a.body)
+                } else {
+                    val score = LawSearch.score(a, keywords)
+                    if (score > 0) scored += score to Hit(law, a.number, a.body)
+                }
             }
             return scored.sortedByDescending { it.first }.take(limit).map { it.second }
         }
-        val first = if (hinted.isNotEmpty()) run(hinted) else emptyList()
-        if (first.isNotEmpty()) first else run(downloaded)
+        // Never fill a topic-specific legal question with unrelated articles from another code.
+        when {
+            relevantCatalog.isNotEmpty() && relevantDownloaded.isEmpty() -> emptyList()
+            relevantCatalog.isNotEmpty() -> run(relevantDownloaded)
+            else -> run(downloaded)
+        }
     }
 }
